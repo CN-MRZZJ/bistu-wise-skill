@@ -13,3 +13,7 @@ git clone https://github.com/CN-MRZZJ/bistu-wise-skill.git "$HOME/.codex/skills/
 ```
 
 首次运行需要 Git、.NET 10 SDK 和网络连接。依赖初始化及凭据配置见 [SKILL.md](SKILL.md)。可在 Codex 中输入「`$bistu-wise-skill` 帮我查下周课表」或「`$bistu-wise-skill` 最近有什么教务公告」。
+
+## 致谢
+
+感谢 [ProjektMing/bistu-sdk](https://github.com/ProjektMing/bistu-sdk) 的作者和贡献者。本项目使用其 .NET SDK 完成北信科统一身份认证与教务查询，并参考其教务接口文档实现公告查询。
