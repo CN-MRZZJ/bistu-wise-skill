@@ -48,4 +48,4 @@ python scripts/jwxt.py borrow-history --term 2025-2026-2
 
 ## 致谢
 
-感谢 [ProjektMing/bistu-sdk](https://github.com/ProjektMing/bistu-sdk) 的作者和贡献者。.NET 版使用其 SDK 完成北信科统一身份认证与教务查询，公告查询和独立 Python 版参考了其接口文档。
+感谢 [ProjektMing/bistu-sdk](https://github.com/ProjektMing/bistu-sdk) 的作者和贡献者。.NET 版使用其 SDK 完成信息科大统一身份认证与教务查询，公告查询和独立 Python 版参考了其接口文档。
