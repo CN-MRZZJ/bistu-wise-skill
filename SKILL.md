@@ -5,7 +5,7 @@ description: 查询北京信息科技大学（BISTU、北信科）本科教务�
 
 # BISTU 本科教务查询
 
-从本文件所在目录运行 `dotnet run --file scripts/jwxt.cs -- <查询参数>`。脚本复用 BISTU SDK 的 SSO 与 CAS 登录流程，返回 JSON。首次运行按下文准备依赖。
+从本文件所在目录运行 `dotnet run --file scripts/jwxt.cs -- <查询参数>` 或 `python scripts/jwxt.py <查询参数>`。两个版本使用相同的命令和凭据设置，返回 JSON。Python 版独立运行，部分响应字段保留教务 API 的原始类型和名称。首次运行按下文准备对应依赖。
 
 使用用户本人授权的校内账号。在执行进程中读取 `BISTU_USERNAME` 和 `BISTU_PASSWORD`。支持 T3 Code 的环境中，缺少凭据时用安全凭据工具收集，再仅向查询进程注入。禁止将凭据放进普通聊天、命令参数、项目文件或日志。每次命令独立登录，重复使用本轮已经取得的查询结果。认证失败时停止自动重试，以免锁定账号。
 
@@ -29,6 +29,17 @@ description: 查询北京信息科技大学（BISTU、北信科）本科教务�
 - **错误与空结果**。脚本退出码 2 表示参数或凭据缺失问题，退出码 1 表示查询失败。仅在成功响应中确认某范围内无记录。
 
 ## 首次运行
+
+### Python
+
+需要 Python 3.10 或更新版本。安装依赖后可以直接调用。
+
+```powershell
+python -m pip install -r scripts/requirements.txt
+python scripts/jwxt.py --help
+```
+
+### .NET
 
 需要 .NET 10 SDK、Git 和首次获取依赖时的网络。若 `scripts/.bistu-sdk/src/Bistu.Jwxt/ProjektMing.Bistu.Jwxt.csproj` 尚不存在，从本 skill 根目录依次运行以下命令，每步成功后再继续。使用固定提交以保证接口匹配。
 

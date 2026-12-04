@@ -12,8 +12,15 @@
 git clone https://github.com/CN-MRZZJ/bistu-wise-skill.git "$HOME/.codex/skills/bistu-wise-skill"
 ```
 
-首次运行需要 Git、.NET 10 SDK 和网络连接。依赖初始化及凭据配置见 [SKILL.md](SKILL.md)。可在 Codex 中输入「`$bistu-wise-skill` 帮我查下周课表」或「`$bistu-wise-skill` 最近有什么教务公告」。
+可选择独立的 Python 版或基于上游 SDK 的 .NET 版。Python 版需要 Python 3.10 或更新版本，在仓库根目录运行：
+
+```powershell
+python -m pip install -r scripts/requirements.txt
+python scripts/jwxt.py --help
+```
+
+.NET 版需要 .NET 10 SDK。两版的依赖初始化及凭据配置见 [SKILL.md](SKILL.md)。可在 Codex 中输入「`$bistu-wise-skill` 帮我查下周课表」或「`$bistu-wise-skill` 最近有什么教务公告」。
 
 ## 致谢
 
-感谢 [ProjektMing/bistu-sdk](https://github.com/ProjektMing/bistu-sdk) 的作者和贡献者。本项目使用其 .NET SDK 完成北信科统一身份认证与教务查询，并参考其教务接口文档实现公告查询。
+感谢 [ProjektMing/bistu-sdk](https://github.com/ProjektMing/bistu-sdk) 的作者和贡献者。.NET 版使用其 SDK 完成北信科统一身份认证与教务查询，公告查询和独立 Python 版参考了其接口文档。
