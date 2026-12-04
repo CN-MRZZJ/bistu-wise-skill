@@ -16,6 +16,8 @@ SSO = "https://sso.bistu.edu.cn"
 JWXT = "https://jwxt.bistu.edu.cn"
 HOME_API = "/jwapp/sys/homeapp/api/home/"
 CAS = "/jwapp/sys/yjsrzfwapp/bistuLogin/casLogin.do"
+ROOM_MODULE = "/jwapp/sys/jsjy"
+ROOM_API = ROOM_MODULE + "/modules/jsjysq/"
 AJAX = {"X-Requested-With": "XMLHttpRequest"}
 
 
@@ -101,7 +103,14 @@ def schedule_data(data):
     return groups
 
 
-def empty_rooms(session, args):
+def open_room_module(session):
+    response = session.get(JWXT + ROOM_MODULE + "/*default/index.do",
+                           params={"THEME": "indigo", "EMAP_LANG": "zh", "forceApp": "jsjy"},
+                           timeout=20)
+    response.raise_for_status()
+
+
+def empty_rooms(session, args, *, for_borrowing=False):
     day = args.date.isoformat()
     first, last = str(args.first_section), str(args.last_section)
 
@@ -122,10 +131,9 @@ def empty_rooms(session, args):
         condition("SKZWS", "上课座位数", "cbl_Other", "moreEqual", args.min_seats),
         {"name": "DZLYLX", "value": "JSJY"},
     ]
-    session.get(JWXT + "/jwapp/sys/jsjy/*default/index.do",
-                params={"THEME": "indigo", "EMAP_LANG": "zh", "forceApp": "jsjy"},
-                timeout=20).raise_for_status()
-    page = jwxt_data(session, "/jwapp/sys/jsjy/modules/jsjysq/cxkxjs.do", ajax=True, form={
+    open_room_module(session)
+    selection = borrowing_selection(session, day, first, last, args.min_seats) if for_borrowing else None
+    page = jwxt_data(session, ROOM_API + "cxkxjs.do", ajax=True, form={
         "querySetting": json.dumps(conditions, ensure_ascii=False),
         "KSRQ": day, "JSRQ": day, "KSJC": first, "JSJC": last,
         "*order": "+LC,+SKZWS,+WID", "pageSize": 30, "pageNumber": args.page,
@@ -136,7 +144,52 @@ def empty_rooms(session, args):
     room_rows = rows(page.get("rows", [] if total == 0 else None))
     if total < 0 or number != args.page or size < 1 or len(room_rows) > size:
         raise QueryError("JWXT returned invalid classroom pagination.")
+    if selection is not None:
+        room_rows = [{**room, **selection} for room in room_rows]
     return dict(rows=room_rows, totalSize=total, pageNumber=number, pageSize=size)
+
+
+def borrowing_selection(session, day, first, last, people):
+    blocked = jwxt_data(session, ROOM_API + "pdbkjysjsz.do",
+                        form={"KSSJ": day, "JSSJ": day}, ajax=True)["pdbkjysjsz"]
+    if rows(blocked["rows"]):
+        raise QueryError("The requested date is outside the allowed borrowing period.")
+
+    calendar = jwxt_data(session, ROOM_API + "jcrqszxnxq.do",
+                         form={"KSRQ": day, "JSRQ": day}, ajax=True)["jcrqszxnxq"]
+    if str(calendar["extParams"].get("code")) != "1":
+        raise QueryError("JWXT did not accept this date for classroom borrowing.")
+    terms = rows(calendar["rows"])
+    if not terms or not terms[0].get("DM"):
+        raise QueryError("JWXT did not identify the borrowing date's term.")
+
+    return {
+        "XNXQDM": terms[0]["DM"], "XNXQDM_DISPLAY": terms[0].get("XQ"),
+        "KSRQ": day, "JSRQ": day, "KSJC": first, "JSJC": last,
+        "SYSJ": f"第{first}节-第{last}节", "SYRQ": f"{day}-{day}",
+        "KSSJ": None, "JSSJ": None, "currentSearch": 0, "JSJYRS": people,
+    }
+
+
+def borrowing_history(session, username, term, page_number):
+    open_room_module(session)
+    conditions = [{"name": "SQR", "builder": "equal", "linkOpt": "AND", "value": username}]
+    if term:
+        conditions.append({"name": "XNXQDM", "builder": "equal", "linkOpt": "AND", "value": term})
+    page = jwxt_data(session, ROOM_API + "cxjsjydj.do", ajax=True, form={
+        "querySetting": json.dumps(conditions),
+        "*order": "-SQRQ", "pageNumber": page_number, "pageSize": 30,
+    })["cxjsjydj"]
+    history = rows(page["rows"])
+    if any(str(record.get("SQR")) != username for record in history):
+        raise QueryError("JWXT did not restrict borrowing records to the signed-in applicant.")
+    fields = ("JYBH", "XNXQDM", "JASMC", "SYRQ", "SYSJ", "SQRQ", "SHZT", "SHZT_DISPLAY", "JYYTMS")
+    return {
+        "rows": [{field: record.get(field) for field in fields} for record in history],
+        "totalSize": int(page["totalSize"]),
+        "pageNumber": int(page.get("pageNumber") or page_number),
+        "pageSize": int(page.get("pageSize") or 30),
+    }
 
 
 def query(session, args):
@@ -175,8 +228,10 @@ def query(session, args):
             data = jwxt_data(session, HOME_API + "announcement.do", params={"userType": "student"})
             rows(data["announcements"])
             return data
-        case "rooms":
-            return empty_rooms(session, args)
+        case "rooms" | "borrow-rooms":
+            return empty_rooms(session, args, for_borrowing=args.command == "borrow-rooms")
+        case "borrow-history":
+            return borrowing_history(session, os.environ["BISTU_USERNAME"], args.term, args.page)
 
 
 def positive(text):
@@ -196,24 +251,31 @@ def iso_date(text):
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("terms", "campuses", "weeks", "grades", "schedule", "exams", "announcements", "rooms"):
+    for command in ("terms", "campuses", "weeks", "grades", "schedule", "exams", "announcements",
+                    "rooms", "borrow-rooms", "borrow-history"):
         sub = commands.add_parser(command)
         if command in ("campuses", "weeks", "schedule", "exams"):
             sub.add_argument("term", metavar="TERM")
         if command == "grades":
             sub.add_argument("term", metavar="TERM", nargs="?")
-        if command in ("schedule", "rooms"):
+        if command == "borrow-history":
+            sub.add_argument("--term", metavar="TERM")
+            sub.add_argument("--page", metavar="PAGE", type=positive, default=1)
+        if command in ("schedule", "rooms", "borrow-rooms"):
             sub.add_argument("campus", metavar="CAMPUS")
         if command == "schedule":
             sub.add_argument("week", metavar="WEEK", type=positive, nargs="?")
-        if command == "rooms":
+        if command in ("rooms", "borrow-rooms"):
             sub.add_argument("date", metavar="DATE", type=iso_date)
             sub.add_argument("first_section", metavar="FIRST_SECTION", type=positive)
             sub.add_argument("last_section", metavar="LAST_SECTION", type=positive)
-            sub.add_argument("min_seats", metavar="MIN_SEATS", type=positive, nargs="?", default=1)
+            if command == "rooms":
+                sub.add_argument("min_seats", metavar="MIN_SEATS", type=positive, nargs="?", default=1)
+            else:
+                sub.add_argument("min_seats", metavar="PEOPLE", type=positive)
             sub.add_argument("page", metavar="PAGE", type=positive, nargs="?", default=1)
     args = parser.parse_args()
-    if args.command == "rooms" and not 1 <= args.first_section <= args.last_section <= 24:
+    if args.command in ("rooms", "borrow-rooms") and not 1 <= args.first_section <= args.last_section <= 24:
         parser.error("sections must be in ascending order and within 1–24")
     return args
 

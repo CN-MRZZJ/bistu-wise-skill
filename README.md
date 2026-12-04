@@ -19,6 +19,21 @@ python -m pip install -r scripts/requirements.txt
 python scripts/jwxt.py --help
 ```
 
+借用前选教室的示例。查询沙河校区 2026 年 12 月 7 日第 3–4 节、容纳 20 人的候选教室：
+
+```powershell
+python scripts/jwxt.py borrow-rooms 10 2026-12-07 3 4 20
+```
+
+结果保留教室代码、学期、日期和节次，可供后续填写申请。该命令只读。
+
+查询本人的历史借用记录及审批状态：
+
+```powershell
+python scripts/jwxt.py borrow-history
+python scripts/jwxt.py borrow-history --term 2025-2026-2
+```
+
 .NET 版需要 .NET 10 SDK。两版的依赖初始化及凭据配置见 [SKILL.md](SKILL.md)。可在 Codex 中输入「`$bistu-wise-skill` 帮我查下周课表」或「`$bistu-wise-skill` 最近有什么教务公告」。
 
 ## 致谢
