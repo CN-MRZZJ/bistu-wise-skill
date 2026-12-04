@@ -2,7 +2,7 @@
 
 # bistu-wise-skill
 
-北京信息科技大学本科教务查询 Codex skill。支持个人课表、成绩、考试安排、教学周、校区、空闲教室和教务公告。
+北京信息科技大学本科教务查询 Codex skill。支持个人课表、成绩、必修绩点、考试安排、教学周、校区、空闲教室和教务公告。
 
 ## 安装
 
@@ -18,6 +18,16 @@ git clone https://github.com/CN-MRZZJ/bistu-wise-skill.git "$HOME/.codex/skills/
 python -m pip install -r scripts/requirements.txt
 python scripts/jwxt.py --help
 ```
+
+### 查询必修绩点
+
+```powershell
+python scripts/jwxt.py gpa
+```
+
+Python 版的 `gpa` 命令使用现有教务登录配置，从个人学业进程报告读取 `requiredCourseGpa`（必修课平均学分绩点）和 `weightedAverageScore`（加权平均分）。数值以 JSON 字符串返回，保留教务系统的显示精度。该接口提供汇总值，逐门课程的计入情况需查看培养方案。
+
+### 教室借用查询
 
 借用前选教室的示例。查询沙河校区 2026 年 12 月 7 日第 3–4 节、容纳 20 人的候选教室：
 

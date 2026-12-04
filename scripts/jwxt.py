@@ -6,6 +6,7 @@ import binascii
 from datetime import date
 import json
 import os
+import re
 import secrets
 import sys
 from unittest.mock import patch
@@ -228,10 +229,31 @@ def query(session, args):
             data = jwxt_data(session, HOME_API + "announcement.do", params={"userType": "student"})
             rows(data["announcements"])
             return data
+        case "gpa":
+            return required_gpa(session)
         case "rooms" | "borrow-rooms":
             return empty_rooms(session, args, for_borrowing=args.command == "borrow-rooms")
         case "borrow-history":
             return borrowing_history(session, os.environ["BISTU_USERNAME"], args.term, args.page)
+
+
+def required_gpa(session):
+    report = "/jwapp/sys/xyjctjapp/*default/index.do"
+    session.get(JWXT + report, params={"forceApp": "xyjctjapp"}, timeout=20).raise_for_status()
+    data = jwxt_data(session, "/jwapp/sys/byshapp/api/grbg/queryXsjbxx.do", form={}, ajax=True)
+    message = data["queryXsjbxx"].get("xsgpaBistuMsg")
+    if not isinstance(message, str):
+        raise QueryError("The academic progress report did not provide GPA values.")
+
+    result = {}
+    for item in message.split("|"):
+        label, _, value = item.replace("：", ":", 1).partition(":")
+        field = {"必修课平均学分绩点": "requiredCourseGpa", "加权平均分": "weightedAverageScore"}.get(label.strip())
+        if field and re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", value.strip()):
+            result[field] = value.strip()
+    if not result:
+        raise QueryError("The academic progress report did not provide GPA values.")
+    return result
 
 
 def positive(text):
@@ -252,7 +274,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     for command in ("terms", "campuses", "weeks", "grades", "schedule", "exams", "announcements",
-                    "rooms", "borrow-rooms", "borrow-history"):
+                    "rooms", "borrow-rooms", "borrow-history", "gpa"):
         sub = commands.add_parser(command)
         if command in ("campuses", "weeks", "schedule", "exams"):
             sub.add_argument("term", metavar="TERM")
